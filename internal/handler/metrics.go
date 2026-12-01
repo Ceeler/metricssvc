@@ -160,7 +160,14 @@ func (h Metrics) GetJSONHandler(c *gin.Context) {
 		return
 	}
 
-	if j, err := json.Marshal(value); err != nil {
+	j, err := json.Marshal(model.MetricsDto{
+		ID:    value.ID,
+		MType: value.MType,
+		Value: value.Value,
+		Delta: value.Delta,
+	})
+
+	if err == nil {
 		c.Header("Content-Type", gin.MIMEJSON)
 		c.Writer.Write(j)
 	} else {
