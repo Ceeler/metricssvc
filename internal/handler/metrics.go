@@ -128,22 +128,44 @@ func (h Metrics) UpdateJSONHandler(c *gin.Context) {
 	}
 }
 
-func (h Metrics) GetAllJSONHandler(c *gin.Context) {
-	all := h.service.GetAllMetrics()
-	dtos := make([]model.MetricsDto, 0, len(all))
-	for _, v := range all {
-		dtos = append(dtos, model.MetricsDto{
-			ID:    v.ID,
-			MType: v.ID,
-			Value: v.Value,
-			Delta: v.Delta,
-		})
+func (h Metrics) GetJSONHandler(c *gin.Context) {
+	if c.ContentType() != gin.MIMEJSON {
+		c.String(http.StatusUnsupportedMediaType, "Accepting json type")
 	}
-	if json, err := json.Marshal(dtos); err == nil {
+
+	var dto model.MetricsDto
+
+	if err := json.NewDecoder(c.Request.Body).Decode(&dto); err != nil {
+		logger.Get().Info("Error during decoding body", zap.Error(err))
+		c.String(http.StatusBadRequest, "error decoding json body")
+		return
+	}
+
+	metricType := model.MetricType(dto.MType)
+
+	if !metricType.IsValid() {
+		c.String(http.StatusBadRequest, "Metric type not supported")
+		return
+	}
+
+	if len(dto.ID) == 0 {
+		c.String(http.StatusBadRequest, "ID is not provided")
+		return
+	}
+
+	value := h.service.GetMetric(metricType, dto.ID)
+
+	if value == nil {
+		c.String(http.StatusNotFound, "404 not found")
+		return
+	}
+
+	if j, err := json.Marshal(value); err != nil {
 		c.Header("Content-Type", gin.MIMEJSON)
-		c.Writer.Write(json)
+		c.Writer.Write(j)
 	} else {
-		logger.Get().Error("Internal error encoding json", zap.Error(err))
-		c.String(http.StatusInternalServerError, err.Error())
+		logger.Get().Info("Error during decoding body", zap.Error(err))
+		c.String(http.StatusBadRequest, "error decoding json body")
+		return
 	}
 }
