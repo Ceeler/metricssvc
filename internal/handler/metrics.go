@@ -98,7 +98,7 @@ func (h Metrics) UpdateHandler(c *gin.Context) {
 	}
 }
 
-func (h Metrics) UpdateJsonHandler(c *gin.Context) {
+func (h Metrics) UpdateJSONHandler(c *gin.Context) {
 	if c.ContentType() != gin.MIMEJSON {
 		c.String(http.StatusUnsupportedMediaType, "Accepting json type")
 	}
@@ -128,7 +128,7 @@ func (h Metrics) UpdateJsonHandler(c *gin.Context) {
 	}
 }
 
-func (h Metrics) GetAllJsonHandler(c *gin.Context) {
+func (h Metrics) GetAllJSONHandler(c *gin.Context) {
 	all := h.service.GetAllMetrics()
 	dtos := make([]model.MetricsDto, 0, len(all))
 	for _, v := range all {
