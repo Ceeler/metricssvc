@@ -38,5 +38,7 @@ func setupMetricRouter(router *gin.Engine) {
 	router.GET("/value/:metric/:name", h.GetHandler)
 	router.GET("/", h.GetAllHandler)
 	router.POST("/update", h.UpdateJSONHandler)
+	router.POST("/update/", h.UpdateJSONHandler)
 	router.GET("/value", h.GetAllJSONHandler)
+	router.GET("/value/", h.GetAllJSONHandler)
 }
