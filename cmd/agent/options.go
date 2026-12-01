@@ -6,6 +6,9 @@ import (
 	"os"
 	"strconv"
 	"strings"
+
+	"github.com/Ceeler/metricssvc/internal/logger"
+	"go.uber.org/zap"
 )
 
 const (
@@ -29,23 +32,32 @@ func parseOptions() (*options, error) {
 	flag.Parse()
 
 	if address, ok := os.LookupEnv("ADDRESS"); ok {
+		logger.Get().Info("Used ENV variable ADDRESS", zap.String("ADDRESS", address))
 		ops.address = address
+	} else if flag.Lookup("a") != nil {
+		logger.Get().Info("Used flag variable -a", zap.String("-a", ops.address))
 	}
 
 	if reportInterval, ok := os.LookupEnv("REPORT_INTERVAL"); ok {
+		logger.Get().Info("Used ENV variable REPORT_INTERVAL", zap.String("REPORT_INTERVAL", reportInterval))
 		i, err := strconv.ParseInt(reportInterval, 10, 32)
 		if err != nil {
 			return nil, errors.New("report interval value is not a number")
 		}
 		ops.reportInterval = int(i)
+	} else if flag.Lookup("r") != nil {
+		logger.Get().Info("Used flag variable -r", zap.Int("-r", ops.reportInterval))
 	}
 
 	if pollInterval, ok := os.LookupEnv("POLL_INTERVAL"); ok {
+		logger.Get().Info("Used ENV variable POLL_INTERVAL", zap.String("POLL_INTERVAL", pollInterval))
 		i, err := strconv.ParseInt(pollInterval, 10, 32)
 		if err != nil {
 			return nil, errors.New("poll interval value is not a number")
 		}
 		ops.pollInterval = int(i)
+	} else if flag.Lookup("p") != nil {
+		logger.Get().Info("Used flag variable -p", zap.Int("-p", ops.pollInterval))
 	}
 
 	if ops.reportInterval <= 0 {
