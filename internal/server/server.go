@@ -19,6 +19,7 @@ var tmplFS embed.FS
 func Run(address string) {
 	router := gin.Default()
 	router.Use(logger.Middleware)
+	router.Use(GZIPMiddleware)
 
 	setupMetricRouter(router)
 	if err := router.Run(address); err != nil {

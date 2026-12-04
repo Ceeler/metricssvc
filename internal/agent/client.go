@@ -2,6 +2,7 @@ package agent
 
 import (
 	"bytes"
+	"compress/gzip"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -74,12 +75,25 @@ func (hs HTTPSender) SendMetricJSON(metric model.MetricType, name string, delta 
 		Value: value,
 		Delta: delta,
 	}
-	body, err := json.Marshal(dto)
+	var body bytes.Buffer
+	gw := gzip.NewWriter(&body)
+
+	if err := json.NewEncoder(gw).Encode(dto); err != nil {
+		return err
+	}
+
+	if err := gw.Close(); err != nil {
+		return err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, metricURL, &body)
 	if err != nil {
 		return err
 	}
 
-	resp, err := hs.Client.Post(metricURL, "application/json", bytes.NewBuffer(body))
+	req.Header.Add("Content-Type", "application/json")
+	req.Header.Add("Content-Encoding", "gzip")
+	resp, err := hs.Client.Do(req)
 
 	if err != nil {
 		return err
