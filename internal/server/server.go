@@ -7,7 +7,6 @@ import (
 
 	"github.com/Ceeler/metricssvc/internal/handler"
 	"github.com/Ceeler/metricssvc/internal/logger"
-	"github.com/Ceeler/metricssvc/internal/repository"
 	"github.com/Ceeler/metricssvc/internal/service"
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
@@ -16,25 +15,23 @@ import (
 //go:embed templates/*
 var tmplFS embed.FS
 
-func Run(address string) {
+func Run(address string, service *service.Metric) {
 	router := gin.Default()
 	router.Use(logger.Middleware)
 	router.Use(GZIPMiddleware)
 
-	setupMetricRouter(router)
+	setupMetricRouter(router, service)
 	if err := router.Run(address); err != nil {
 		logger.Get().Fatal("Error during server start", zap.Error(err))
 	}
 }
 
-func setupMetricRouter(router *gin.Engine) {
+func setupMetricRouter(router *gin.Engine, service *service.Metric) {
 	router.RedirectTrailingSlash = false
 	sub, _ := fs.Sub(tmplFS, "templates")
 	router.LoadHTMLFS(http.FS(sub), "*.tmpl")
 
-	repo := repository.NewMemStorage()
-	svc := service.NewMetric(repo)
-	h := handler.NewMetrics(svc)
+	h := handler.NewMetrics(service)
 	router.POST("/update/:metric/:name/:value", h.UpdateHandler)
 	router.GET("/value/:metric/:name", h.GetHandler)
 	router.GET("/", h.GetAllHandler)

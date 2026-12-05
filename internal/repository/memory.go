@@ -16,7 +16,7 @@ func NewMemStorage() *MemStorage {
 	}
 }
 
-var _ service.MetricStore = &MemStorage{}
+var _ service.MetricStore = (*MemStorage)(nil)
 
 // Получаем указатель, и кладем в мапу копию
 func (m *MemStorage) Save(metric *model.Metrics) {

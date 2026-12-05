@@ -1,6 +1,8 @@
 package service
 
 import (
+	"time"
+
 	"github.com/Ceeler/metricssvc/internal/model"
 )
 
@@ -10,14 +12,41 @@ type MetricStore interface {
 	Save(*model.Metrics)
 }
 
-type Metric struct {
-	metricRepository MetricStore
+type BackupStore interface {
+	Load() error
+	Save() error
 }
 
-func NewMetric(repo MetricStore) *Metric {
-	return &Metric{
+type Metric struct {
+	metricRepository MetricStore
+	backupStore      BackupStore
+	synchronus       bool
+}
+
+func NewMetric(repo MetricStore, backupStore BackupStore, restore bool, storeInterval time.Duration) *Metric {
+	m := &Metric{
 		metricRepository: repo,
+		backupStore:      backupStore,
 	}
+
+	if backupStore != nil {
+		if restore {
+			backupStore.Load()
+		}
+
+		if storeInterval == 0 {
+			m.synchronus = true
+		} else {
+			go func() {
+				for {
+					time.Sleep(storeInterval)
+					backupStore.Save()
+				}
+			}()
+		}
+	}
+
+	return m
 }
 
 func (ms *Metric) GetMetric(metricType model.MetricType, name string) *model.Metrics {
@@ -41,6 +70,10 @@ func (ms *Metric) UpdateCounter(name string, value int64) {
 	*metric.Delta = *metric.Delta + value
 
 	ms.metricRepository.Save(metric)
+
+	if ms.synchronus {
+		ms.backupStore.Save()
+	}
 }
 
 func (ms *Metric) UpdateGauge(name string, value float64) {
@@ -56,6 +89,10 @@ func (ms *Metric) UpdateGauge(name string, value float64) {
 	metric.Value = &value
 
 	ms.metricRepository.Save(metric)
+
+	if ms.synchronus {
+		ms.backupStore.Save()
+	}
 }
 
 func (ms *Metric) GetAllMetrics() []*model.Metrics {
