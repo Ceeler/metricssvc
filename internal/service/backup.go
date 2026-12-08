@@ -38,11 +38,10 @@ func NewFileBackup(path string, metricStore MetricStore, restore bool) (*FileBac
 // Load implements [BackupStore].
 func (f *FileBackup) Load() error {
 	file, err := os.OpenFile(f.path, os.O_RDONLY|os.O_CREATE, 0666)
-	defer file.Close()
-
 	if err != nil {
 		return err
 	}
+	defer file.Close()
 
 	var dtos []*model.MetricsDto
 
@@ -73,10 +72,10 @@ func (f *FileBackup) Save() error {
 	dtos := mapToDto(metrics)
 
 	file, err := os.CreateTemp("", "backup-*.json")
-	defer file.Close()
 	if err != nil {
 		return err
 	}
+	defer file.Close()
 
 	jw := json.NewEncoder(file)
 	if err := jw.Encode(&dtos); err != nil {

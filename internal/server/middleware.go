@@ -42,13 +42,13 @@ func LoggerMidleware(log *zap.Logger) gin.HandlerFunc {
 func GZIPMiddleware(c *gin.Context) {
 	if c.Request.Header.Get("Content-Encoding") == "gzip" {
 		gr, err := gzip.NewReader(c.Request.Body)
-		defer gr.Close()
-
 		if err != nil {
 			c.String(http.StatusBadRequest, "Couldn't decode gzip content: %s", err.Error())
 			c.Abort()
 			return
 		}
+		defer gr.Close()
+
 		c.Request.Body = gr
 	}
 
