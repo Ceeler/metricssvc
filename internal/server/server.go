@@ -16,13 +16,14 @@ import (
 var tmplFS embed.FS
 
 func Run(address string, service *service.Metric) {
+	log := logger.Get()
 	router := gin.Default()
-	router.Use(logger.Middleware)
+	router.Use(LoggerMidleware(log.With(zap.String("component", "logger-middleware"))))
 	router.Use(GZIPMiddleware)
 
 	setupMetricRouter(router, service)
 	if err := router.Run(address); err != nil {
-		logger.Get().Fatal("Error during server start", zap.Error(err))
+		log.Fatal("Error during server start", zap.Error(err))
 	}
 }
 

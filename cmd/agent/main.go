@@ -9,7 +9,10 @@ import (
 )
 
 func main() {
-	logger.Initialize("info")
+	if err := logger.Initialize("info"); err != nil {
+		panic(err)
+	}
+
 	log := logger.Get()
 	ops, err := parseOptions()
 

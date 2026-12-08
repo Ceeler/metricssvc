@@ -2,7 +2,7 @@ package logger
 
 import "go.uber.org/zap"
 
-var log *zap.Logger = zap.NewNop()
+var _log *zap.Logger = zap.NewNop()
 
 func Initialize(level string) error {
 	lvl, err := zap.ParseAtomicLevel(level)
@@ -19,11 +19,15 @@ func Initialize(level string) error {
 		return err
 	}
 
-	log = zl
+	_log = zl
 
 	return nil
 }
 
 func Get() *zap.Logger {
-	return log
+	return _log
+}
+
+func GetWithFields(fields ...zap.Field) *zap.Logger {
+	return _log.With(fields...)
 }

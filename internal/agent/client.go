@@ -45,7 +45,8 @@ func NewDefaultSender(host string) (*HTTPSender, error) {
 
 // Deprecated use SendMetricJson instead
 func (hs HTTPSender) SendMetric(metric model.MetricType, name, value string) error {
-	logger.Get().Info("Send metric", zap.String("type", string(metric)),
+	log := logger.Get()
+	log.Info("Send metric", zap.String("type", string(metric)),
 		zap.String("name", name),
 		zap.String("value", value))
 

@@ -2,6 +2,7 @@ package service
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 
@@ -12,34 +13,43 @@ const _defaultName = "metrics.json"
 
 type FileBackup struct {
 	metricStore MetricStore
-	backup      *os.File
+	path        string
 }
 
 var _ BackupStore = (*FileBackup)(nil)
 
-func NewFileBackup(path string, metricStore MetricStore) (*FileBackup, error) {
+func NewFileBackup(path string, metricStore MetricStore, restore bool) (*FileBackup, error) {
 	if len(path) == 0 {
 		path = _defaultName
 	}
-	file, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0666)
-	if err != nil {
-		return nil, err
+
+	fb := &FileBackup{
+		path:        path,
+		metricStore: metricStore,
 	}
 
-	return &FileBackup{
-		backup:      file,
-		metricStore: metricStore,
-	}, nil
+	if restore {
+		return nil, fb.Load()
+	}
+
+	return fb, nil
 }
 
 // Load implements [BackupStore].
 func (f *FileBackup) Load() error {
+	file, err := os.OpenFile(f.path, os.O_RDONLY|os.O_CREATE, 0666)
+	defer file.Close()
+
+	if err != nil {
+		return err
+	}
+
 	var dtos []*model.MetricsDto
 
-	jd := json.NewDecoder(f.backup)
+	jd := json.NewDecoder(file)
 	if err := jd.Decode(&dtos); err != nil {
 		//Empty file nothing to save, not error
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			return nil
 		}
 		return err
@@ -62,16 +72,21 @@ func (f *FileBackup) Save() error {
 	metrics := f.metricStore.GetAll()
 	dtos := mapToDto(metrics)
 
-	if _, err := f.backup.Seek(0, io.SeekStart); err != nil {
+	file, err := os.CreateTemp("", "backup-*.json")
+	defer file.Close()
+	if err != nil {
 		return err
 	}
-	if err := f.backup.Truncate(0); err != nil {
-		return err
-	}
-	jw := json.NewEncoder(f.backup)
+
+	jw := json.NewEncoder(file)
 	if err := jw.Encode(&dtos); err != nil {
 		return err
 	}
+
+	if err := os.Rename(file.Name(), f.path); err != nil {
+		return err
+	}
+
 	return nil
 }
 
@@ -87,8 +102,4 @@ func mapToDto(metrics []*model.Metrics) []*model.MetricsDto {
 	}
 
 	return dtos
-}
-
-func (f *FileBackup) Close() error {
-	return f.backup.Close()
 }

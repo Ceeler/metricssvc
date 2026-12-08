@@ -101,11 +101,11 @@ func (h Metrics) UpdateHandler(c *gin.Context) {
 func (h Metrics) UpdateJSONHandler(c *gin.Context) {
 	if c.ContentType() != gin.MIMEJSON {
 		c.String(http.StatusUnsupportedMediaType, "Accepting json type")
+		return
 	}
 	var dto model.MetricsDto
 
 	if err := json.NewDecoder(c.Request.Body).Decode(&dto); err != nil {
-		logger.Get().Info("Error during decoding body", zap.Error(err))
 		c.String(http.StatusBadRequest, "error decoding json body")
 		return
 	}
@@ -129,14 +129,15 @@ func (h Metrics) UpdateJSONHandler(c *gin.Context) {
 }
 
 func (h Metrics) GetJSONHandler(c *gin.Context) {
+	log := logger.Get()
 	if c.ContentType() != gin.MIMEJSON {
 		c.String(http.StatusUnsupportedMediaType, "Accepting json type")
+		return
 	}
 
 	var dto model.MetricsDto
 
 	if err := json.NewDecoder(c.Request.Body).Decode(&dto); err != nil {
-		logger.Get().Info("Error during decoding body", zap.Error(err))
 		c.String(http.StatusBadRequest, "error decoding json body")
 		return
 	}
@@ -171,8 +172,8 @@ func (h Metrics) GetJSONHandler(c *gin.Context) {
 		c.Header("Content-Type", gin.MIMEJSON)
 		c.Writer.Write(j)
 	} else {
-		logger.Get().Info("Error during decoding body", zap.Error(err))
-		c.String(http.StatusBadRequest, "error decoding json body")
+		log.Error("Error during encoding body", zap.Error(err))
+		c.String(http.StatusInternalServerError, "Server internal error")
 		return
 	}
 }

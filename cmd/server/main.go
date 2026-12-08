@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"time"
 
 	"github.com/Ceeler/metricssvc/internal/logger"
@@ -11,21 +12,22 @@ import (
 )
 
 func main() {
-	logger.Initialize("info")
+	if err := logger.Initialize("info"); err != nil {
+		panic(err)
+	}
+	log := logger.Get()
 	ops := parseOptions()
 
 	repo := repository.NewMemStorage()
 
-	backup, err := service.NewFileBackup(ops.restoreFile, repo)
+	backup, err := service.NewFileBackup(ops.restoreFile, repo, ops.restore)
 
 	if err != nil {
-		logger.Get().Error("Couldn't initialize backup service, backup store will be skipped", zap.Error(err))
-	} else {
-		defer backup.Close()
+		log.Error("Couldn't initialize backup service, backup store will be skipped", zap.Error(err))
 	}
-
-	svc := service.NewMetric(repo, backup,
-		ops.restore, time.Duration(ops.storeInterval)*time.Second)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	svc := service.NewMetric(ctx, repo, backup, time.Duration(ops.storeInterval)*time.Second)
 
 	server.Run(ops.address, svc)
 }

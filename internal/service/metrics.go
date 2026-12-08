@@ -1,9 +1,12 @@
 package service
 
 import (
+	"context"
 	"time"
 
+	"github.com/Ceeler/metricssvc/internal/logger"
 	"github.com/Ceeler/metricssvc/internal/model"
+	"go.uber.org/zap"
 )
 
 type MetricStore interface {
@@ -23,26 +26,17 @@ type Metric struct {
 	synchronus       bool
 }
 
-func NewMetric(repo MetricStore, backupStore BackupStore, restore bool, storeInterval time.Duration) *Metric {
+func NewMetric(ctx context.Context, repo MetricStore, backupStore BackupStore, storeInterval time.Duration) *Metric {
 	m := &Metric{
 		metricRepository: repo,
 		backupStore:      backupStore,
 	}
 
 	if backupStore != nil {
-		if restore {
-			backupStore.Load()
-		}
-
 		if storeInterval == 0 {
 			m.synchronus = true
 		} else {
-			go func() {
-				for {
-					time.Sleep(storeInterval)
-					backupStore.Save()
-				}
-			}()
+			go SaveBackup(ctx, backupStore, storeInterval)
 		}
 	}
 
@@ -54,6 +48,7 @@ func (ms *Metric) GetMetric(metricType model.MetricType, name string) *model.Met
 }
 
 func (ms *Metric) UpdateCounter(name string, value int64) {
+	log := logger.Get()
 	metric := ms.metricRepository.Get(model.Counter, name)
 
 	if metric == nil {
@@ -72,11 +67,14 @@ func (ms *Metric) UpdateCounter(name string, value int64) {
 	ms.metricRepository.Save(metric)
 
 	if ms.synchronus {
-		ms.backupStore.Save()
+		if err := ms.backupStore.Save(); err != nil {
+			log.Error("Error saving backup", zap.Error(err))
+		}
 	}
 }
 
 func (ms *Metric) UpdateGauge(name string, value float64) {
+	log := logger.Get()
 	metric := ms.metricRepository.Get(model.Gauge, name)
 
 	if metric == nil {
@@ -91,10 +89,28 @@ func (ms *Metric) UpdateGauge(name string, value float64) {
 	ms.metricRepository.Save(metric)
 
 	if ms.synchronus {
-		ms.backupStore.Save()
+		if err := ms.backupStore.Save(); err != nil {
+			log.Error("Error saving backup", zap.Error(err))
+		}
 	}
 }
 
 func (ms *Metric) GetAllMetrics() []*model.Metrics {
 	return ms.metricRepository.GetAll()
+}
+
+func SaveBackup(ctx context.Context, backupStore BackupStore, storeInterval time.Duration) {
+	log := logger.Get()
+	ticker := time.NewTicker(storeInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if err := backupStore.Save(); err != nil {
+				log.Error("Error with backup file", zap.Error(err))
+			}
+		}
+	}
 }

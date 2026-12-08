@@ -107,7 +107,8 @@ func TestServerUpdateHandler(t *testing.T) {
 
 	router := gin.Default()
 	repo := repository.NewMemStorage()
-	svc := service.NewMetric(repo, nil, false, 0)
+
+	svc := service.NewMetric(t.Context(), repo, nil, 0)
 	setupMetricRouter(router, svc)
 
 	for _, tt := range tests {

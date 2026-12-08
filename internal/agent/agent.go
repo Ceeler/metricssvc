@@ -31,7 +31,7 @@ func New(pollInterval, reportInterval time.Duration, address string) (*Agent, er
 }
 
 func (a *Agent) Start() {
-
+	log := logger.Get()
 	appMetrics := AppMetrics{}
 	mux := sync.Mutex{}
 
@@ -53,19 +53,19 @@ func (a *Agent) Start() {
 
 		for metric, value := range gauges {
 			err := a.Sender.SendMetricJSON(model.Gauge, metric, nil, &value)
-			auditError(err)
+			auditError(err, log)
 		}
 
 		for metric, value := range counters {
 			err := a.Sender.SendMetricJSON(model.Counter, metric, &value, nil)
-			auditError(err)
+			auditError(err, log)
 		}
 
 	}
 }
 
-func auditError(err error) {
+func auditError(err error, log *zap.Logger) {
 	if err != nil {
-		logger.Get().Warn("Error during sending metric to server", zap.Error(err))
+		log.Warn("Error during sending metric to server", zap.Error(err))
 	}
 }
