@@ -29,7 +29,9 @@ func NewFileBackup(path string, metricStore MetricStore, restore bool) (*FileBac
 	}
 
 	if restore {
-		return nil, fb.Load()
+		if err := fb.Load(); err != nil {
+			return nil, err
+		}
 	}
 
 	return fb, nil
