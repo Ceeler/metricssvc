@@ -36,7 +36,7 @@ func NewMetric(ctx context.Context, repo MetricStore, backupStore BackupStore, s
 		if storeInterval == 0 {
 			m.synchronus = true
 		} else {
-			go SaveBackup(ctx, backupStore, storeInterval)
+			go saveBackup(ctx, backupStore, storeInterval)
 		}
 	}
 
@@ -99,7 +99,7 @@ func (ms *Metric) GetAllMetrics() []*model.Metrics {
 	return ms.metricRepository.GetAll()
 }
 
-func SaveBackup(ctx context.Context, backupStore BackupStore, storeInterval time.Duration) {
+func saveBackup(ctx context.Context, backupStore BackupStore, storeInterval time.Duration) {
 	log := logger.Get()
 	ticker := time.NewTicker(storeInterval)
 	defer ticker.Stop()

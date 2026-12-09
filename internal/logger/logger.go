@@ -27,7 +27,3 @@ func Initialize(level string) error {
 func Get() *zap.Logger {
 	return _log
 }
-
-func GetWithFields(fields ...zap.Field) *zap.Logger {
-	return _log.With(fields...)
-}

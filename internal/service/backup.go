@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"path/filepath"
 
 	"github.com/Ceeler/metricssvc/internal/model"
 )
@@ -39,8 +40,12 @@ func NewFileBackup(path string, metricStore MetricStore, restore bool) (*FileBac
 
 // Load implements [BackupStore].
 func (f *FileBackup) Load() error {
-	file, err := os.OpenFile(f.path, os.O_RDONLY|os.O_CREATE, 0666)
+	file, err := os.Open(f.path)
 	if err != nil {
+		//File not exist nothing to load, not error
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
 		return err
 	}
 	defer file.Close()
@@ -49,7 +54,7 @@ func (f *FileBackup) Load() error {
 
 	jd := json.NewDecoder(file)
 	if err := jd.Decode(&dtos); err != nil {
-		//Empty file nothing to save, not error
+		//Empty file nothing to load, not error
 		if errors.Is(err, io.EOF) {
 			return nil
 		}
@@ -73,7 +78,7 @@ func (f *FileBackup) Save() error {
 	metrics := f.metricStore.GetAll()
 	dtos := mapToDto(metrics)
 
-	file, err := os.CreateTemp("", "backup-*.json")
+	file, err := os.CreateTemp(filepath.Dir(f.path), "backup-*.json")
 	if err != nil {
 		return err
 	}
