@@ -2,12 +2,14 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"time"
 
 	"github.com/Ceeler/metricssvc/internal/logger"
 	"github.com/Ceeler/metricssvc/internal/repository"
 	"github.com/Ceeler/metricssvc/internal/server"
 	"github.com/Ceeler/metricssvc/internal/service"
+	_ "github.com/jackc/pgx/v5/stdlib"
 	"go.uber.org/zap"
 )
 
@@ -17,6 +19,10 @@ func main() {
 	}
 	log := logger.Get()
 	ops := parseOptions()
+	db, err := sql.Open("pgx", ops.databaseDSN)
+	if err != nil {
+		log.Panic("Couldn't connect to DB")
+	}
 
 	repo := repository.NewMemStorage()
 
@@ -29,5 +35,5 @@ func main() {
 	defer cancel()
 	svc := service.NewMetric(ctx, repo, backup, time.Duration(ops.storeInterval)*time.Second)
 
-	server.Run(ops.address, svc)
+	server.Run(ops.address, db, svc)
 }

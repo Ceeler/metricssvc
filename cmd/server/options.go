@@ -19,6 +19,7 @@ type options struct {
 	storeInterval int
 	restoreFile   string
 	restore       bool
+	databaseDSN   string
 }
 
 func parseOptions() *options {
@@ -29,6 +30,7 @@ func parseOptions() *options {
 	flag.IntVar(&ops.storeInterval, "i", _defaultStoreInterval, "Time to store backup, 0 is synchronous save")
 	flag.StringVar(&ops.restoreFile, "f", "", "File to store or restore backup, default ./metrics.json")
 	flag.BoolVar(&ops.restore, "r", false, "Should restore values from file?")
+	flag.StringVar(&ops.databaseDSN, "d", "", "Should restore values from file?")
 
 	flag.Parse()
 
@@ -58,6 +60,11 @@ func parseOptions() *options {
 			logger.Get().Fatal("Invalid ENV variable RESTORE", zap.Error(err))
 		}
 		ops.restore = r
+	}
+
+	if dsn, ok := os.LookupEnv("DATABASE_DSN"); ok {
+		log.Info("Used ENV variable DATABASE_DSN", zap.String("DATABASE_DSN", dsn))
+		ops.databaseDSN = dsn
 	}
 
 	flag.Visit(func(fl *flag.Flag) {
