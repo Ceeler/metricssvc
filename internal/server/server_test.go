@@ -6,6 +6,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/Ceeler/metricssvc/internal/repository"
+	"github.com/Ceeler/metricssvc/internal/service"
+	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -102,7 +105,11 @@ func TestServerUpdateHandler(t *testing.T) {
 		},
 	}
 
-	router := setupMetricRouter()
+	router := gin.Default()
+	repo := repository.NewMemStorage()
+
+	svc := service.NewMetric(t.Context(), repo, nil, 0)
+	setupMetricRouter(router, svc)
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

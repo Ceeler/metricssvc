@@ -1,17 +1,23 @@
 package agent
 
 import (
+	"bytes"
+	"compress/gzip"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"time"
 
-	models "github.com/Ceeler/metricssvc/internal/model"
+	"github.com/Ceeler/metricssvc/internal/logger"
+	"github.com/Ceeler/metricssvc/internal/model"
+	"go.uber.org/zap"
 )
 
 type MetricSender interface {
-	SendMetric(metric models.MetricType, name, value string) error
+	SendMetric(metric model.MetricType, name, value string) error
+	SendMetricJSON(metric model.MetricType, name string, delta *int64, value *float64) error
 }
 
 type HTTPSender struct {
@@ -37,18 +43,70 @@ func NewDefaultSender(host string) (*HTTPSender, error) {
 	}, nil
 }
 
-func (hs HTTPSender) SendMetric(metric models.MetricType, name, value string) error {
+// Deprecated use SendMetricJson instead
+func (hs HTTPSender) SendMetric(metric model.MetricType, name, value string) error {
+	log := logger.Get()
+	log.Info("Send metric", zap.String("type", string(metric)),
+		zap.String("name", name),
+		zap.String("value", value))
+
 	metricURL := hs.URL.JoinPath("update", string(metric), name, value).String()
 	resp, err := hs.Client.Post(metricURL, "text/plain", nil)
 
-	if err == nil {
-		io.Copy(io.Discard, resp.Body)
-		resp.Body.Close()
-
-		if resp.StatusCode >= 300 {
-			return fmt.Errorf("server return not success status: %d", resp.StatusCode)
-		}
+	if err != nil {
+		return err
 	}
 
-	return err
+	defer resp.Body.Close()
+
+	_, _ = io.Copy(io.Discard, resp.Body)
+
+	if resp.StatusCode >= 300 {
+		return fmt.Errorf("server return not success status: %d", resp.StatusCode)
+	}
+
+	return nil
+}
+
+func (hs HTTPSender) SendMetricJSON(metric model.MetricType, name string, delta *int64, value *float64) error {
+	metricURL := hs.URL.JoinPath("update").String()
+	dto := model.MetricsDto{
+		ID:    name,
+		MType: string(metric),
+		Value: value,
+		Delta: delta,
+	}
+	var body bytes.Buffer
+	gw := gzip.NewWriter(&body)
+
+	if err := json.NewEncoder(gw).Encode(dto); err != nil {
+		return err
+	}
+
+	if err := gw.Close(); err != nil {
+		return err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, metricURL, &body)
+	if err != nil {
+		return err
+	}
+
+	req.Header.Add("Content-Type", "application/json")
+	req.Header.Add("Content-Encoding", "gzip")
+	resp, err := hs.Client.Do(req)
+
+	if err != nil {
+		return err
+	}
+
+	defer resp.Body.Close()
+
+	_, _ = io.Copy(io.Discard, resp.Body)
+
+	if resp.StatusCode >= 300 {
+		return fmt.Errorf("server return not success status: %d", resp.StatusCode)
+	}
+
+	return nil
 }
