@@ -11,6 +11,10 @@ import (
 
 func Ping(db *sql.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		if db == nil {
+			c.String(http.StatusInternalServerError, "Database not enabled")
+			return
+		}
 		log := logger.Get()
 		if err := db.PingContext(c.Request.Context()); err != nil {
 			log.Error("Error connecting to database", zap.Error(err))

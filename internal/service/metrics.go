@@ -10,14 +10,14 @@ import (
 )
 
 type MetricStore interface {
-	GetAll() []*model.Metrics
-	Get(metric model.MetricType, name string) *model.Metrics
-	Save(*model.Metrics)
+	GetAll(ctx context.Context) ([]*model.Metrics, error)
+	Get(ctx context.Context, metric model.MetricType, name string) (*model.Metrics, error)
+	Save(ctx context.Context, metric *model.Metrics) error
 }
 
 type BackupStore interface {
-	Load() error
-	Save() error
+	Load(ctx context.Context) error
+	Save(ctx context.Context) error
 }
 
 type Metric struct {
@@ -43,13 +43,16 @@ func NewMetric(ctx context.Context, repo MetricStore, backupStore BackupStore, s
 	return m
 }
 
-func (ms *Metric) GetMetric(metricType model.MetricType, name string) *model.Metrics {
-	return ms.metricRepository.Get(metricType, name)
+func (ms *Metric) GetMetric(ctx context.Context, metricType model.MetricType, name string) (*model.Metrics, error) {
+	return ms.metricRepository.Get(ctx, metricType, name)
 }
 
-func (ms *Metric) UpdateCounter(name string, value int64) {
+func (ms *Metric) UpdateCounter(ctx context.Context, name string, value int64) error {
 	log := logger.Get()
-	metric := ms.metricRepository.Get(model.Counter, name)
+	metric, err := ms.metricRepository.Get(ctx, model.Counter, name)
+	if err != nil {
+		return err
+	}
 
 	if metric == nil {
 		metric = &model.Metrics{
@@ -64,18 +67,25 @@ func (ms *Metric) UpdateCounter(name string, value int64) {
 
 	*metric.Delta = *metric.Delta + value
 
-	ms.metricRepository.Save(metric)
+	if err := ms.metricRepository.Save(ctx, metric); err != nil {
+		return err
+	}
 
 	if ms.synchronus {
-		if err := ms.backupStore.Save(); err != nil {
+		if err := ms.backupStore.Save(ctx); err != nil {
 			log.Error("Error saving backup", zap.Error(err))
 		}
 	}
+	return nil
 }
 
-func (ms *Metric) UpdateGauge(name string, value float64) {
+func (ms *Metric) UpdateGauge(ctx context.Context, name string, value float64) error {
 	log := logger.Get()
-	metric := ms.metricRepository.Get(model.Gauge, name)
+	metric, err := ms.metricRepository.Get(ctx, model.Gauge, name)
+
+	if err != nil {
+		return err
+	}
 
 	if metric == nil {
 		metric = &model.Metrics{
@@ -86,17 +96,20 @@ func (ms *Metric) UpdateGauge(name string, value float64) {
 
 	metric.Value = &value
 
-	ms.metricRepository.Save(metric)
+	if err := ms.metricRepository.Save(ctx, metric); err != nil {
+		return err
+	}
 
 	if ms.synchronus {
-		if err := ms.backupStore.Save(); err != nil {
+		if err := ms.backupStore.Save(ctx); err != nil {
 			log.Error("Error saving backup", zap.Error(err))
 		}
 	}
+	return nil
 }
 
-func (ms *Metric) GetAllMetrics() []*model.Metrics {
-	return ms.metricRepository.GetAll()
+func (ms *Metric) GetAllMetrics(ctx context.Context) ([]*model.Metrics, error) {
+	return ms.metricRepository.GetAll(ctx)
 }
 
 func saveBackup(ctx context.Context, backupStore BackupStore, storeInterval time.Duration) {
@@ -108,7 +121,7 @@ func saveBackup(ctx context.Context, backupStore BackupStore, storeInterval time
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			if err := backupStore.Save(); err != nil {
+			if err := backupStore.Save(ctx); err != nil {
 				log.Error("Error with backup file", zap.Error(err))
 			}
 		}

@@ -29,7 +29,10 @@ type modelDTO struct {
 }
 
 func (h Metrics) GetAllHandler(c *gin.Context) {
-	all := h.service.GetAllMetrics()
+	all, err := h.service.GetAllMetrics(c.Request.Context())
+	if handleError(c, err) {
+		return
+	}
 	dtos := make([]modelDTO, 0, len(all))
 	for _, m := range all {
 		switch t := model.MetricType(m.MType); t {
@@ -47,7 +50,10 @@ func (h Metrics) GetAllHandler(c *gin.Context) {
 func (h Metrics) GetHandler(c *gin.Context) {
 	metricType := model.MetricType(c.Param("metric"))
 	name := c.Param("name")
-	metric := h.service.GetMetric(metricType, name)
+	metric, err := h.service.GetMetric(c.Request.Context(), metricType, name)
+	if handleError(c, err) {
+		return
+	}
 	if metric == nil {
 		c.String(http.StatusNotFound, "Metric not found")
 		return
@@ -85,14 +91,14 @@ func (h Metrics) UpdateHandler(c *gin.Context) {
 			c.String(http.StatusBadRequest, "Invalid counter value")
 			return
 		}
-		h.service.UpdateCounter(name, value)
+		handleError(c, h.service.UpdateCounter(c.Request.Context(), name, value))
 	case model.Gauge:
 		value, err := strconv.ParseFloat(valueStr, 64)
 		if err != nil {
 			c.String(http.StatusBadRequest, "Invalid gauge value")
 			return
 		}
-		h.service.UpdateGauge(name, value)
+		handleError(c, h.service.UpdateGauge(c.Request.Context(), name, value))
 	default:
 		c.String(http.StatusBadRequest, "Metric type not supported")
 	}
@@ -116,20 +122,19 @@ func (h Metrics) UpdateJSONHandler(c *gin.Context) {
 			c.String(http.StatusBadRequest, "Delta null for Counter")
 			return
 		}
-		h.service.UpdateCounter(dto.ID, *dto.Delta)
+		handleError(c, h.service.UpdateCounter(c.Request.Context(), dto.ID, *dto.Delta))
 	case model.Gauge:
 		if dto.Value == nil {
 			c.String(http.StatusBadRequest, "Value null for Gauge")
 			return
 		}
-		h.service.UpdateGauge(dto.ID, *dto.Value)
+		handleError(c, h.service.UpdateGauge(c.Request.Context(), dto.ID, *dto.Value))
 	default:
 		c.String(http.StatusBadRequest, "Metric type not supported")
 	}
 }
 
 func (h Metrics) GetJSONHandler(c *gin.Context) {
-	log := logger.Get()
 	if c.ContentType() != gin.MIMEJSON {
 		c.String(http.StatusUnsupportedMediaType, "Accepting json type")
 		return
@@ -154,7 +159,10 @@ func (h Metrics) GetJSONHandler(c *gin.Context) {
 		return
 	}
 
-	value := h.service.GetMetric(metricType, dto.ID)
+	value, err := h.service.GetMetric(c.Request.Context(), metricType, dto.ID)
+	if handleError(c, err) {
+		return
+	}
 
 	if value == nil {
 		c.String(http.StatusNotFound, "404 not found")
@@ -168,12 +176,21 @@ func (h Metrics) GetJSONHandler(c *gin.Context) {
 		Delta: value.Delta,
 	})
 
-	if err == nil {
-		c.Header("Content-Type", gin.MIMEJSON)
-		c.Writer.Write(j)
-	} else {
-		log.Error("Error during encoding body", zap.Error(err))
-		c.String(http.StatusInternalServerError, "Server internal error")
+	if handleError(c, err) {
 		return
 	}
+	c.Header("Content-Type", gin.MIMEJSON)
+	if _, err := c.Writer.Write(j); err != nil {
+		logger.Get().Error("Error with writing JSON content", zap.Error(err))
+		c.String(http.StatusInternalServerError, "Server error")
+	}
+}
+
+func handleError(c *gin.Context, err error) bool {
+	if err != nil {
+		logger.Get().Error("Internal error with response", zap.Error(err))
+		c.String(http.StatusInternalServerError, "Server error")
+		return true
+	}
+	return false
 }

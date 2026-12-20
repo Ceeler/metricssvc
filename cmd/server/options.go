@@ -63,14 +63,13 @@ func parseOptions() *options {
 	}
 
 	if dsn, ok := os.LookupEnv("DATABASE_DSN"); ok {
-		log.Info("Used ENV variable DATABASE_DSN", zap.String("DATABASE_DSN", dsn))
+		log.Info("Used ENV variable DATABASE_DSN")
 		ops.databaseDSN = dsn
 	}
 
 	flag.Visit(func(fl *flag.Flag) {
 		log.Info("Used flag variable",
-			zap.String("flag", fl.Name),
-			zap.Stringer("value", fl.Value))
+			zap.String("flag", fl.Name))
 	})
 
 	return ops

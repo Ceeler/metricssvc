@@ -16,9 +16,10 @@ func TestMemStorage_Save(t *testing.T) {
 		MType: string(model.Gauge),
 		Value: new(startValue),
 	}
-	storage.Save(&testMetric)
+	storage.Save(t.Context(), &testMetric)
 
-	all := storage.GetAll()
+	all, err := storage.GetAll(t.Context())
+	require.Nil(t, err, "No errors with storage")
 	require.Equal(t, 1, len(all), "One value saved")
 
 	savedMetric := storage.metricsMap[model.MetricType(testMetric.MType)][testMetric.ID]
@@ -30,14 +31,15 @@ func TestMemStorage_Save(t *testing.T) {
 	*allMetric.Value = 60
 	assert.Equal(t, startValue, *savedMetric.Value, "Test that saved metric not connected with returned all metrics")
 
-	getMetric := storage.Get(model.Gauge, testMetric.ID)
+	getMetric, err := storage.Get(t.Context(), model.Gauge, testMetric.ID)
+	require.Nil(t, err, "No errors with storage")
 	require.NotNil(t, getMetric, "Found saved metric")
 
 	*getMetric.Value = 70
 	assert.Equal(t, startValue, *savedMetric.Value, "Test that saved metric not connected with returned all metrics")
 
-	storage.Save(&testMetric)
-	getNewMetric := storage.Get(model.Gauge, testMetric.ID)
+	storage.Save(t.Context(), &testMetric)
+	getNewMetric, err := storage.Get(t.Context(), model.Gauge, testMetric.ID)
+	require.Nil(t, err, "No errors with storage")
 	assert.Equal(t, *testMetric.Value, *getNewMetric.Value, "Test that saved update saved metric")
-
 }
