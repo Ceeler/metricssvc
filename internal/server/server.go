@@ -1,6 +1,7 @@
 package server
 
 import (
+	"database/sql"
 	"embed"
 	"io/fs"
 	"net/http"
@@ -15,13 +16,15 @@ import (
 //go:embed templates/*
 var tmplFS embed.FS
 
-func Run(address string, service *service.Metric) {
+func Run(address string, db *sql.DB, service *service.Metric) {
 	log := logger.Get()
 	router := gin.Default()
 	router.Use(LoggerMidleware(log.With(zap.String("component", "logger-middleware"))))
 	router.Use(GZIPMiddleware)
 
 	setupMetricRouter(router, service)
+	router.GET("/ping", handler.Ping(db))
+
 	if err := router.Run(address); err != nil {
 		log.Fatal("Error during server start", zap.Error(err))
 	}

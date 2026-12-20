@@ -1,13 +1,16 @@
 package service
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"os"
 	"path/filepath"
 
+	"github.com/Ceeler/metricssvc/internal/logger"
 	"github.com/Ceeler/metricssvc/internal/model"
+	"go.uber.org/zap"
 )
 
 const _defaultName = "metrics.json"
@@ -19,7 +22,7 @@ type FileBackup struct {
 
 var _ BackupStore = (*FileBackup)(nil)
 
-func NewFileBackup(path string, metricStore MetricStore, restore bool) (*FileBackup, error) {
+func NewFileBackup(ctx context.Context, path string, metricStore MetricStore, restore bool) (*FileBackup, error) {
 	if len(path) == 0 {
 		path = _defaultName
 	}
@@ -30,7 +33,7 @@ func NewFileBackup(path string, metricStore MetricStore, restore bool) (*FileBac
 	}
 
 	if restore {
-		if err := fb.Load(); err != nil {
+		if err := fb.Load(ctx); err != nil {
 			return nil, err
 		}
 	}
@@ -39,7 +42,11 @@ func NewFileBackup(path string, metricStore MetricStore, restore bool) (*FileBac
 }
 
 // Load implements [BackupStore].
-func (f *FileBackup) Load() error {
+func (f *FileBackup) Load(ctx context.Context) error {
+	log := logger.Get()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	file, err := os.Open(f.path)
 	if err != nil {
 		//File not exist nothing to load, not error
@@ -62,20 +69,30 @@ func (f *FileBackup) Load() error {
 	}
 
 	for _, v := range dtos {
-		f.metricStore.Save(&model.Metrics{
+		err := f.metricStore.Save(ctx, &model.Metrics{
 			ID:    v.ID,
 			MType: v.MType,
 			Delta: v.Delta,
 			Value: v.Value,
 		})
+		if err != nil {
+			log.Error("Error with restoring metric from file", zap.Error(err), zap.String("metric_id", v.ID))
+		}
 	}
 
 	return nil
 }
 
 // Save implements [BackupStore].
-func (f *FileBackup) Save() error {
-	metrics := f.metricStore.GetAll()
+func (f *FileBackup) Save(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	metrics, err := f.metricStore.GetAll(ctx)
+	if err != nil {
+		return err
+	}
+
 	dtos := mapToDto(metrics)
 
 	file, err := os.CreateTemp(filepath.Dir(f.path), "backup-*.json")
